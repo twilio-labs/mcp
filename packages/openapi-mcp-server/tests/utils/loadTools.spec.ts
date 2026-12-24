@@ -955,6 +955,9 @@ describe('loadTools', () => {
 
     // Check nested object property
     expect(postTool.inputSchema.properties.options.type).toBe('object');
+    expect(postTool.inputSchema.properties.options.additionalProperties).toBe(
+      false,
+    );
     expect(postTool.inputSchema.properties.options.properties).toBeDefined();
     expect(
       postTool.inputSchema.properties.options.properties.validateOnly.type,
@@ -962,5 +965,94 @@ describe('loadTools', () => {
 
     // Check required fields
     expect(postTool.inputSchema.required).toContain('items');
+  });
+
+  it('should set title, HTTP method annotations, and strict additionalProperties', () => {
+    const specs: OpenAPISpec[] = [
+      createMockSpec('service1', {
+        '/messages': {
+          get: {
+            operationId: 'listMessages',
+            summary: 'List Messages',
+            description: 'List account messages',
+          },
+          post: {
+            operationId: 'createMessage',
+            description: 'Create a message',
+            requestBody: {
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      metadata: {
+                        type: 'object',
+                        properties: {
+                          tag: { type: 'string' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          put: {
+            operationId: 'replaceMessage',
+            description: 'Replace a message',
+          },
+          delete: {
+            operationId: 'deleteMessage',
+            description: 'Delete a message',
+          },
+        },
+      }),
+    ];
+
+    const { tools } = loadTools(specs);
+
+    const getTool = tools.get('service1--listMessages');
+    const postTool = tools.get('service1--createMessage');
+    const putTool = tools.get('service1--replaceMessage');
+    const deleteTool = tools.get('service1--deleteMessage');
+
+    expect(getTool?.title).toBe('List Messages');
+    expect(getTool?.annotations).toEqual({
+      title: 'List Messages',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+    expect(getTool?.inputSchema.additionalProperties).toBe(false);
+
+    expect(postTool?.title).toBe('create Message');
+    expect(postTool?.annotations).toEqual({
+      title: 'create Message',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
+    expect(postTool?.inputSchema.additionalProperties).toBe(false);
+    expect(
+      (postTool?.inputSchema.properties.metadata as any).additionalProperties,
+    ).toBe(false);
+
+    expect(putTool?.annotations).toEqual({
+      title: 'replace Message',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    expect(deleteTool?.annotations).toEqual({
+      title: 'delete Message',
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
   });
 });
